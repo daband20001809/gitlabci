@@ -1,0 +1,45 @@
+stages:
+  - build
+  - update-manifest
+  - deploy-prod
+
+variables:
+  IMAGE_TAG: "v${CI_PIPELINE_IID}"
+
+# ---------- BUILD ----------
+build:
+  stage: build
+  image: docker:24
+  services:
+    - docker:dind
+  script:
+    - docker build -t $ECR_REPO:$IMAGE_TAG .
+    - aws ecr get-login-password --region $AWS_REGION |
+      docker login --username AWS --password-stdin $ECR_REPO
+    - docker push $ECR_REPO:$IMAGE_TAG
+  only:
+    - main
+
+# ---------- UPDATE MANIFEST ----------
+update-manifest:
+  stage: update-manifest
+  image: alpine/git
+  script:
+    - git clone $GITOPS_REPO
+    - cd gitops-repo/apps/myapp/base
+    - sed -i "s|image:.*|image: $ECR_REPO:$IMAGE_TAG|" deployment.yaml
+    - git config user.email "ci@gitlab"
+    - git config user.name "gitlab-ci"
+    - git commit -am "chore: update image $IMAGE_TAG"
+    - git push
+  only:
+    - main
+
+# ---------- PROD MANUAL APPROVAL ----------
+deploy-prod:
+  stage: deploy-prod
+  when: manual
+  script:
+    - echo "Approved for production deployment"
+  only:
+    - main

@@ -1,0 +1,161 @@
+# GitOps Deployment on AWS EKS
+
+This repository documents a **production-ready GitOps architecture** using **AWS EKS**, **ArgoCD**, and **GitLab CI/CD**. The setup follows modern DevOps best practices: Infrastructure as Code, GitOps, environment separation, and manual approval for production.
+
+---
+
+## 📌 What This Architecture Solves
+
+- ✅ Automated build & release pipeline
+- ✅ Git as the single source of truth
+- ✅ Secure, private Kubernetes cluster
+- ✅ Clear separation between **CI** and **CD**
+- ✅ Manual approval gate for production
+- ✅ Scalable for multi-environment & enterprise use
+
+---
+
+## 🏗 High-Level Architecture
+
+```
+Developer
+   │
+   │ git push
+   ▼
+GitLab (Application Repo)
+   │  CI pipeline
+   │  - Build Docker image
+   │  - Push image to ECR
+   │  - Update GitOps repo
+   ▼
+GitOps Repository (Manifests)
+   │  Git pull
+   ▼
+ArgoCD (inside EKS)
+   │  Sync manifests
+   ▼
+AWS EKS (Private Cluster)
+   │
+   ▼
+Application Pods + Services
+```
+
+---
+
+## 📂 Repository Structure
+
+### 1️⃣ Application Repository (GitLab)
+
+Used for **CI only**.
+
+```
+myapp/
+├── app/                  # Application source code
+├── Dockerfile
+├── .dockerignore
+├── package.json
+└── .gitlab-ci.yml        # GitLab CI pipeline
+```
+
+**Responsibilities**:
+- Build Docker image
+- Push image to Amazon ECR
+- Update Kubernetes manifests in GitOps repo
+
+---
+
+### 2️⃣ GitOps Repository
+
+Used for **CD only**. ArgoCD continuously watches this repo.
+
+```
+gitops-repo/
+├── argocd/
+│   ├── install.yaml      # Official ArgoCD install manifest
+│   ├── ingress.yaml      # HTTPS ingress for ArgoCD
+│   └── app-prod.yaml     # ArgoCD Application (prod)
+└── apps/
+    └── myapp/
+        ├── base/
+        │   ├── deployment.yaml
+        │   ├── service.yaml
+        │   └── kustomization.yaml
+        └── overlays/
+            ├── dev/
+            └── prod/
+```
+
+**Responsibilities**:
+- Define desired Kubernetes state
+- Environment separation using Kustomize
+- Auditable deployment history
+
+---
+
+## 🔁 CI/CD Workflow
+
+### GitLab CI Pipeline
+
+1. **Build**
+   - Build Docker image
+   - Tag image using pipeline ID
+   - Push image to AWS ECR
+
+2. **Update Manifests**
+   - Clone GitOps repo
+   - Update image tag in `deployment.yaml`
+   - Commit & push
+
+3. **Manual Approval (Production)**
+   - Requires human approval
+   - Prevents accidental production releases
+
+---
+
+## 🚀 GitOps Workflow with ArgoCD
+
+| Environment | Sync Mode |
+|------------|-----------|
+| Dev        | Automatic |
+| Prod       | Manual    |
+
+- ArgoCD monitors GitOps repo
+- Detects changes automatically
+- Applies manifests to EKS
+- Ensures cluster state matches Git
+
+---
+
+## 🔐 Security Design
+
+- EKS runs in **private subnets**
+- Access via **ALB Ingress (HTTPS)**
+- **IRSA** for AWS permissions per workload
+- **ArgoCD SSO** via GitHub / Azure AD
+- RBAC enforced (no local admin usage in prod)
+
+---
+
+## ✅ Production Readiness Checklist
+
+- [x] Infrastructure managed by Terraform
+- [x] GitOps (no manual kubectl apply)
+- [x] Manual approval for production
+- [x] Secure container registry (ECR)
+- [x] Environment isolation (dev / prod)
+
+---
+
+## 🔮 Recommended Next Steps
+
+- Canary / Blue-Green deployments (Argo Rollouts)
+- Slack / Teams notifications
+- Secrets Manager integration
+- Policy as Code (OPA / Kyverno)
+- Multi-cluster ArgoCD
+
+---
+
+## 📘 Summary
+
+This setup provides a **secure, scalable, and auditable** Kubernetes delivery platform. It is suitable for real-world production workloads and aligns with enterprise DevOps and GitOps standards.
